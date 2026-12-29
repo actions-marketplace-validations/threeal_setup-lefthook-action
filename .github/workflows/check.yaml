@@ -1,45 +1,58 @@
-name: CI
+name: Check
 on:
   workflow_dispatch:
   pull_request:
   push:
     branches: [main]
 jobs:
-  check:
-    name: Check
-    runs-on: ubuntu-24.04
+  pre-commit:
+    name: Pre-commit
+    runs-on: ubuntu-26.04
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.3
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup pnpm
+        uses: threeal/setup-pnpm-action@v2.1.0
 
       - name: Setup Lefthook
         uses: ./
 
-      - name: Setup pnpm
-        uses: threeal/setup-pnpm-action@v2.0.0
-
       - name: Check pre-commit hook
         run: lefthook run pre-commit --all-files
+
+  test:
+    name: Test
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup pnpm
+        uses: threeal/setup-pnpm-action@v2.1.0
+
+      - name: Install dependencies
+        run: pnpm install
 
       - name: Test
         run: pnpm vitest run
 
-  test:
-    name: Test
+  test-action:
+    name: Test action
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
+          - ubuntu-26.04
+          - ubuntu-26.04-arm
+          - macos-26-intel
+          - macos-26
           - windows-2025
           - windows-11-arm
-          - macos-15
-          - macos-15-intel
     steps:
       - name: Checkout
-        uses: actions/checkout@v6.0.3
+        uses: actions/checkout@v7.0.1
         with:
           path: setup-lefthook-action
           sparse-checkout: |
@@ -54,10 +67,10 @@ jobs:
       - name: Verify latest Lefthook version
         shell: bash
         run: |
-          test "${{ steps.setup-lefthook.outputs.version }}" != "2.1.0"
-          version="$(lefthook --version)"
+          version="$(lefthook version)"
           echo "$version"
-          test "$version" != "lefthook version 2.1.0 "
+          test "$version" != "2.1.0"
+          test "$version" = "${{ steps.setup-lefthook.outputs.version }}"
 
       - name: Setup Lefthook with version input
         id: setup-lefthook-versioned
@@ -68,10 +81,10 @@ jobs:
       - name: Verify specified Lefthook version
         shell: bash
         run: |
-          test "${{ steps.setup-lefthook-versioned.outputs.version }}" = "2.1.0"
-          version="$(lefthook --version)"
+          version="$(lefthook version)"
           echo "$version"
-          test "$version" = "lefthook version 2.1.0 "
+          test "$version" = "2.1.0"
+          test "$version" = "${{ steps.setup-lefthook-versioned.outputs.version }}"
 
       - name: Setup Lefthook from cache
         id: setup-lefthook-cached
@@ -82,7 +95,7 @@ jobs:
       - name: Verify cached Lefthook version
         shell: bash
         run: |
-          test "${{ steps.setup-lefthook-cached.outputs.version }}" != "2.1.0"
-          version="$(lefthook --version)"
+          version="$(lefthook version)"
           echo "$version"
-          test "$version" != "lefthook version 2.1.0 "
+          test "$version" != "2.1.0"
+          test "$version" = "${{ steps.setup-lefthook-cached.outputs.version }}"
